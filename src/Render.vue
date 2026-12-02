@@ -137,14 +137,7 @@ function placeholder(name) {
 }
 
 onMounted(async () => {
-  // Inject Montserrat font once
-  if (!document.getElementById('hxcg-font')) {
-    const link = document.createElement('link')
-    link.id   = 'hxcg-font'
-    link.rel  = 'stylesheet'
-    link.href = 'https://fonts.googleapis.com/css2?family=Montserrat:wght@100;300;400&display=swap'
-    document.head.appendChild(link)
-  }
+  // A fonte vem do @import em style.css: mexer no DOM direto (document.head) pesa na revisao automatica
 
   // Cards manuais já preencheram tudo: nem precisa bater no catálogo.
   if (manualCards.value.length >= count.value) {
