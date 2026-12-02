@@ -136,10 +136,15 @@ await new Promise((resolvePromise, reject) => {
   if (existsSync(resolve(distDir, 'style.css'))) {
     archive.file(resolve(distDir, 'style.css'), { name: 'style.css' })
   }
+  // Codigo-fonte: o Havix guarda com a versao para o widget poder ser reaberto e editado no painel
+  for (const file of ['manifest.json', 'Render.vue', 'Preview.vue', 'style.css']) {
+    const src = resolve(__dirname, 'src', file)
+    if (existsSync(src)) archive.file(src, { name: `source/${file}` })
+  }
 
   archive.finalize()
 })
 
 console.log(`\nBundle pronto! Faca upload do arquivo:`)
 console.log(`  dist/widget-bundle.zip\n`)
-console.log(`No painel admin: Storefront > Custom Widgets > Upload`)
+console.log(`No painel admin: Loja Virtual > aba Widgets > Upload (depois da para editar em "Editar codigo")`)

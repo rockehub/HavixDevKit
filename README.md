@@ -14,6 +14,12 @@ O fluxo completo é:
 Desenvolve localmente → npm run build → faz upload do widget-bundle.zip → widget aparece no builder da loja
 ```
 
+> Prefere não instalar nada? O painel da Havix tem um editor de widgets: **Loja Virtual → Widgets → Novo widget**
+> (ou **Editar código**). Os mesmos arquivos (`manifest.json`, `Render.vue`, `Preview.vue`, `style.css`), compilados
+> pela Havix, com prévia usando os produtos da loja. Código do DevKit pode ser colado lá sem mudança: o import
+> `./host/index` é aceito, assim como `@havix/widget`. O DevKit continua sendo o caminho para quem quer hot reload e
+> o próprio editor.
+
 ---
 
 ## Estrutura do projeto
@@ -78,7 +84,10 @@ npm run build
 
 Gera `dist/widget-bundle.zip`. Faça upload desse arquivo em:
 
-> **Admin Havix → Storefront → Widgets customizados → Upload**
+> **Admin Havix → Loja Virtual → aba Widgets → Upload**
+
+O zip leva também o código-fonte (`source/`): depois do upload, o widget pode ser reaberto e editado em
+**Editar código** no painel.
 
 ---
 
@@ -241,40 +250,52 @@ Componente estático (sem chamadas de API) exibido como thumbnail no catálogo d
 
 ## O contrato host ↔ widget (`window.__HAVIX_HOST__`)
 
+`src/host/` é uma **cópia gerada do `@havix/widget-sdk`** (versão no topo de cada arquivo): o mesmo contrato que a
+loja cumpre, verificado na compilação da loja. Não edite esses arquivos; quando o SDK mudar, rode no monorepo
+`node packages/widget-sdk/scripts/sync-devkit.mjs <pasta do HavixDevKit>`. Fora da loja (aqui e no editor de páginas
+do painel) os `useHavix*()` usam dados de exemplo no mesmo formato da loja.
+
 O widget se comunica com a plataforma Havix através do objeto `window.__HAVIX_HOST__`, injetado pelo storefront antes de carregar o widget. O Devkit fornece implementações mock desse objeto para desenvolvimento local.
 
 ### Bridges disponíveis
 
 #### `useHavixApi()` — dados do catálogo e plataforma
 
+**Todo preço é em centavos** (`549900` = R$ 5.499,00); use `formatPrice(cents)`.
+
 ```ts
+import { useHavixApi, formatPrice, productImage, productUrl } from './host/index'
 const api = useHavixApi()
 
-// Catálogo
-api.catalog.list({ page, size, sort })
-api.catalog.byCategory(categoryId, { page, size })
-api.catalog.search({ q, categoryIds, priceMin, priceMax, inStock, sort, page, size })
-api.catalog.detail(slug)
+// Catálogo — melhor formato para vitrine: a busca
+const { hits, total } = await api.catalog.search({ q, categoryIds, priceMin, priceMax, inStock, sort, page, size })
+// hits[i]: { id, name, slug, shortDescription, price, compareAtPrice, brandNames, categoryNames, hasVariants,
+//            requiresVariantSelection, variants, minVariantPrice, maxVariantPrice, inStock, weekOffer, rating,
+//            thumbnailUrl, imageFormats: { small, medium, large, original } }
+// sort: relevance | newest | price_asc | price_desc | rating | sales
+productImage(hits[0], 'large')   // melhor URL do tamanho pedido
+productUrl(hits[0])              // /product/<slug>
 
-// Categorias
+await api.catalog.byIds(ids)      // (v3) produtos escolhidos, na ordem pedida (até 24)
+await api.catalog.detail(slug)    // completo: price é { regular, compareAt }, imageSets, variants, variantOptions
+await api.catalog.list({ page, size, sort })            // { content, totalElements, ... } com price { regular }
+await api.catalog.byCategory(categoryId, { page, size })
+
+await api.installments(priceCents) // (v3) { n: 12, amount: 316.58 } (amount em reais) ou null
+
+// Categorias e avaliações
 api.category.list(featuredOnly?)
-
-// Avaliações
 api.reviews.recent({ size, minRating })
 api.reviews.byProduct(productId, { page, size })
 api.reviews.submit(productId, { rating, title, description })
 
-// Dados do cliente
-api.customer.listOrders({ page, size })
-api.customer.getOrderItems(orderId)
-api.customer.listAddresses()
-api.customer.updateProfile({ firstname, lastname, phone })
-
-// B2B
-api.b2b.listQuotes({ page, size })
-api.b2b.getCreditSummary()
-api.b2b.listInvoices()
+// Dados do cliente (logado) e B2B
+api.customer.listOrders({ page, size }); api.customer.getOrderItems(orderId); api.customer.listAddresses()
+api.b2b.listQuotes({ page, size }); api.b2b.getCreditSummary(); api.b2b.listInvoices()
 ```
+
+> Produto com `requiresVariantSelection` precisa de `variantId` no `cart.addItem`; sem escolher a variante no seu
+> widget, mande o visitante para `productUrl(produto)`.
 
 #### `useHavixCart()` — carrinho de compras
 
@@ -366,7 +387,11 @@ O `build.mjs` executa quatro etapas:
 2. **Compila `Render.vue` → `render.js`** — bundle IIFE com Vue como external. Registra o componente em `window.__HAVIX_WIDGETS__["nome-do-widget"].render`
 3. **Compila `Preview.vue` → `preview.js`** — mesmo processo, registra em `.preview`
 4. **Mescla CSS** — `src/style.css` + estilos extraídos dos `<style>` blocks dos SFCs → `dist/style.css`
-5. **Gera `widget-bundle.zip`** — empacota `manifest.json`, `render.js`, `preview.js` e `style.css`
+5. **Gera `widget-bundle.zip`** — empacota `manifest.json`, `render.js`, `preview.js` e `style.css`, mais o
+   código-fonte em `source/` (o Havix guarda com a versão para o widget poder ser reaberto e editado)
+
+Enviar uma versão nova não derruba a que está no ar: se a revisão automática aprovar, a nova vai ao ar na hora; se
+for para revisão manual, a atual continua no ar até a nova ser aprovada.
 
 > **Por que IIFE com Vue external?**  
 > O storefront já carrega Vue. Para evitar conflito de instâncias (dois Vue na mesma página), o widget declara Vue como dependência externa e usa o `window.Vue` exposto pela plataforma.

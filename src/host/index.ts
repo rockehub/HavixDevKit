@@ -1,95 +1,12 @@
-import { HAVIX_HOST_VERSION } from './types'
-import { mockCartBridge, mockAuthBridge, mockB2bBridge, mockToastBridge, mockApiBridge, mockStorageBridge } from './mocks'
-import type {
-  HavixCartBridge,
-  HavixAuthBridge,
-  HavixB2bBridge,
-  HavixToastBridge,
-  HavixApiBridge,
-  HavixStorageBridge,
-  HavixStorageScope,
-} from './types'
+// GERADO de @havix/widget-sdk 3.0.0 (HavixFront/packages/widget-sdk). Nao edite aqui: mude no SDK e rode
+// node packages/widget-sdk/scripts/sync-devkit.mjs <HavixDevKit>
 
-export type {
-  HavixCart,
-  HavixCartLine,
-  HavixCartBridge,
-  HavixCustomer,
-  HavixAuthBridge,
-  HavixB2bCredit,
-  HavixB2bBridge,
-  HavixToastBridge,
-  HavixToastVariant,
-  HavixApiBridge,
-  HavixPagedResponse,
-  HavixProductSummary,
-  HavixProductDetail,
-  HavixVariant,
-  HavixCategory,
-  HavixReview,
-  HavixOrderSummary,
-  HavixOrderItem,
-  HavixAddress,
-  HavixQuote,
-  HavixInvoice,
-  HavixHostBridge,
-  HavixStorageBridge,
-  HavixStorageScope,
-  HavixStorageSetOptions,
-} from './types'
-
-function getHost() {
-  return typeof window !== 'undefined' ? window.__HAVIX_HOST__ : undefined
-}
-
-let versionChecked = false
-function checkVersion() {
-  if (versionChecked) return
-  versionChecked = true
-  const host = getHost()
-  if (host && host.version !== HAVIX_HOST_VERSION) {
-    console.warn(
-      `[havix-host] Versão incompatível: widget espera v${HAVIX_HOST_VERSION}, ` +
-      `host fornece v${host.version}. Alguns recursos podem não funcionar.`,
-    )
-  }
-}
-
-export function useHavixCart(): HavixCartBridge {
-  checkVersion()
-  return (getHost()?.cart as HavixCartBridge | undefined) ?? mockCartBridge
-}
-
-export function useHavixAuth(): HavixAuthBridge {
-  checkVersion()
-  return (getHost()?.auth as HavixAuthBridge | undefined) ?? mockAuthBridge
-}
-
-export function useHavixB2b(): HavixB2bBridge {
-  checkVersion()
-  return (getHost()?.b2b as HavixB2bBridge | undefined) ?? mockB2bBridge
-}
-
-export function useHavixToast(): HavixToastBridge {
-  checkVersion()
-  return (getHost()?.toast as HavixToastBridge | undefined) ?? mockToastBridge
-}
-
-export function useHavixApi(): HavixApiBridge {
-  checkVersion()
-  return (getHost()?.api as HavixApiBridge | undefined) ?? mockApiBridge
-}
-
-/**
- * Armazenamento do widget (substitui o acesso direto ao storage do navegador, que o analisador recusa).
- * O namespace isola as chaves deste widget: use um nome único, ex. o id do widget.
- *
- *   const storage = useHavixStorage('promo-bar')
- *   if (!storage.get<boolean>('dismissed')) show.value = true
- *   storage.set('dismissed', true, { ttlSeconds: 7 * 24 * 3600 })
- */
-export function useHavixStorage(namespace: string, options?: { session?: boolean }): HavixStorageScope {
-  checkVersion()
-  const bridge = (getHost()?.storage as HavixStorageBridge | undefined) ?? mockStorageBridge
-  return bridge.scope(namespace, options)
-}
+// @havix/widget-sdk: contrato e ferramentas para widgets proprios da loja Havix.
+export * from './types'
+export * from './host'
+export { createWidgetStorage, memoryStorageArea, MAX_KEYS_PER_NAMESPACE, MAX_VALUE_CHARS, WIDGET_STORAGE_PREFIX } from './storage'
+export type { WidgetStorageBridge, WidgetStorageScope, WidgetStorageSetOptions } from './storage'
+export {
+  mockHost, mockApi, mockCart, mockAuth, mockB2b, mockToast, mockStorage, MOCK_PRODUCTS, MOCK_CATEGORIES, MOCK_REVIEWS,
+  setMockCustomer, setMockB2b, clearMockCart,
+} from './mocks'

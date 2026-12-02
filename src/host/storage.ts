@@ -1,10 +1,14 @@
-// Armazenamento do widget: window.__HAVIX_HOST__.storage (API padrão da loja).
-// O analisador de widgets recusa acesso direto ao storage do navegador; use useHavixStorage('<namespace>').
-// O widget só enxerga as chaves do próprio namespace. Valores em JSON (até 8 KB cada, 50 chaves por namespace),
-// expiração opcional (ttlSeconds). Sem storage disponível tudo vira no-op: get → null, set → false.
+// GERADO de @havix/widget-sdk 3.0.0 (HavixFront/packages/widget-sdk). Nao edite aqui: mude no SDK e rode
+// node packages/widget-sdk/scripts/sync-devkit.mjs <HavixDevKit>
+
+// Armazenamento seguro para widgets custom (window.__HAVIX_HOST__.storage).
+// O analisador de widgets recusa acesso direto ao storage do navegador; pelo bridge o widget só enxerga as chaves do
+// próprio namespace (prefixo havix:widget:<namespace>:), nunca o token, o carrinho ou outras chaves da loja.
+// Valores em JSON, com limite de tamanho e de chaves por namespace e expiração opcional. Sem storage disponível
+// (SSR, navegação privada, bloqueio de cookies) tudo vira no-op: get → null, set → false.
 //
-// Espelho de havixfront/apps/web/src/host/widgetStorage.ts (mesmas regras); aqui, para o DevKit, os dados ficam
-// em memória e somem ao recarregar a página.
+// Fonte unica (@havix/widget-sdk): a loja e o DevKit importam daqui. Nada aqui pode citar o storage do navegador pelo
+// nome (o analisador recusa o bundle do widget): o acesso real fica em storageBrowser.ts, que so a loja importa.
 
 export const WIDGET_STORAGE_PREFIX = 'havix:widget:'
 export const MAX_VALUE_CHARS = 8 * 1024
@@ -166,19 +170,18 @@ function safeArea(area: () => Storage | null): Storage | null {
   }
 }
 
-/** Área em memória com a mesma interface do storage do navegador (DevKit e fallback de host antigo). */
-export class MemoryStorageArea implements Storage {
-  private readonly data = new Map<string, string>()
-  get length() { return this.data.size }
-  clear() { this.data.clear() }
-  getItem(key: string) { return this.data.has(key) ? this.data.get(key)! : null }
-  key(index: number) { return Array.from(this.data.keys())[index] ?? null }
-  removeItem(key: string) { this.data.delete(key) }
-  setItem(key: string, value: string) { this.data.set(key, String(value)) }
+/**
+ * Area em memoria com a interface de Storage: dados de exemplo (editor, DevKit) e testes. Some ao recarregar.
+ */
+export function memoryStorageArea(): Storage {
+  const data = new Map<string, string>()
+  return {
+    get length() { return data.size },
+    clear: () => data.clear(),
+    getItem: (key: string) => (data.has(key) ? data.get(key)! : null),
+    key: (index: number) => Array.from(data.keys())[index] ?? null,
+    removeItem: (key: string) => { data.delete(key) },
+    setItem: (key: string, value: string) => { data.set(key, String(value)) },
+  }
 }
 
-export function createMemoryWidgetStorage(): WidgetStorageBridge {
-  const persistent = new MemoryStorageArea()
-  const tab = new MemoryStorageArea()
-  return createWidgetStorage((session) => (session ? tab : persistent))
-}

@@ -38,71 +38,48 @@
 <script setup lang="ts">
 import { ref, computed, onBeforeMount } from 'vue'
 import Render from '../Render.vue'
-import {
-  mockCartBridge,
-  mockAuthBridge,
-  mockB2bBridge,
-  mockToastBridge,
-  mockApiBridge,
-  mockStorageBridge,
-  seedAuth,
-  seedCart,
-  seedB2b,
-} from '../host/mocks'
-import { HAVIX_HOST_VERSION, type HavixHostBridge } from '../host/types'
+import { mockHost, mockCart, setMockCustomer, setMockB2b, clearMockCart, MOCK_PRODUCTS } from '../host/index'
 
-// Popula window.__HAVIX_HOST__ com mocks ANTES de Render.vue montar
+// Popula window.__HAVIX_HOST__ com a ponte de exemplo ANTES de Render.vue montar (na loja e a ponte de verdade)
 onBeforeMount(() => {
-  ;(window as Window).__HAVIX_HOST__ = {
-    version: HAVIX_HOST_VERSION,
-    cart:    mockCartBridge,
-    auth:    mockAuthBridge,
-    b2b:     mockB2bBridge,
-    toast:   mockToastBridge,
-    api:     mockApiBridge,
-    storage: mockStorageBridge,
-  } satisfies HavixHostBridge
+  window.__HAVIX_HOST__ = mockHost
 })
 
-// ── Mock state display ────────────────────────────────────────────────────────
+// ── Estado de exemplo ─────────────────────────────────────────────────────────
 
-const cartCount = computed(() => mockCartBridge.count)
-const cartTotal = computed(() => ((mockCartBridge.total ?? 0) / 100).toFixed(2))
+const cartCount = computed(() => mockCart.count)
+const cartTotal = computed(() => ((mockCart.total ?? 0) / 100).toFixed(2))
 
-// ── Mock controls ─────────────────────────────────────────────────────────────
+// ── Controles ─────────────────────────────────────────────────────────────────
 
 const loggedIn = ref(false)
 const isB2b    = ref(false)
 
 function toggleAuth() {
   if (loggedIn.value) {
-    seedAuth({ id: 'mock-1', email: 'dev@havix.io', firstname: 'Dev', lastname: 'User', name: 'Dev User', guest: false })
+    setMockCustomer({ id: 'mock-1', email: 'dev@havix.io', firstname: 'Dev', lastname: 'User', name: 'Dev User', guest: false })
   } else {
-    seedAuth(null)
+    setMockCustomer(null)
     isB2b.value = false
-    seedB2b({ isB2b: false, companyName: '', canPlaceOrders: false, credit: null })
   }
 }
 
 function toggleB2b() {
   if (!loggedIn.value) return
-  seedB2b({
-    isB2b: isB2b.value,
-    companyName:    isB2b.value ? 'Acme Corp' : '',
-    canPlaceOrders: isB2b.value,
-    credit: isB2b.value
-      ? { creditLimitCents: 500000, usedCreditCents: 120000, availableCreditCents: 380000, status: 'ACTIVE' }
-      : null,
-  })
+  setMockB2b(isB2b.value
+    ? { companyName: 'Acme Corp', credit: { creditLimitCents: 500000, usedCreditCents: 120000, availableCreditCents: 380000, status: 'ACTIVE' } }
+    : null)
 }
 
-let mockProductIndex = 1
+let mockProductIndex = 0
 function addMockItem() {
-  mockCartBridge.addItem(`prod-${mockProductIndex++}`, 1)
+  // produto de exemplo que nao exige escolher variante
+  const simple = MOCK_PRODUCTS.filter(p => !p.requiresVariantSelection && p.inStock)
+  mockCart.addItem(simple[mockProductIndex++ % simple.length].id, 1)
 }
 
 function clearCart() {
-  seedCart(null)
+  clearMockCart()
 }
 
 // ── Widget props (edite aqui para testar diferentes configurações) ─────────────
